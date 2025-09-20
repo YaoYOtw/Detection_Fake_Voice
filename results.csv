@@ -1,0 +1,17 @@
+﻿檔案名稱,結果,準確率
+trump_fake.wav,deepfake,99.871
+trumpvoiceclone.wav,deepfake,99.897
+fund_transfer.wav,deepfake,99.997
+trump_fake.wav,deepfake,99.871
+trump_real.wav,real,99.894
+trump_real.wav,real,99.894
+trump_fake.wav,deepfake,99.871
+trump_fake.wav,deepfake,99.871
+trump_fake.wav,deepfake,99.871
+trump_real.wav,real,99.894
+trump_fake.wav,deepfake,99.871
+trump_real.wav,real,99.894
+trump_fake.wav,deepfake,99.871
+trump_fake.wav,deepfake,99.871
+trump_real.wav,real,99.894
+trump_fake.wav,deepfake,99.871

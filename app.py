@@ -1,0 +1,77 @@
+from flask import Flask, render_template, request, session, g
+from threading import Timer
+import numpy as np
+import pandas as pd
+import librosa
+import os
+import webbrowser
+
+app = Flask(__name__)
+dataset = pd.read_csv('dataset.csv')
+num_mfcc = 100
+num_mels = 128
+num_chroma = 50
+
+@app.route('/', methods=['GET', 'POST'])
+def home():
+
+    if request.method == 'POST':
+        # 接收上傳檔案
+        selected_file = request.files['audio_file']
+        file_name = selected_file.filename
+
+        file_stream = selected_file.stream
+        file_stream.seek(0)
+
+        #提取特徵
+        X, sample_rate = librosa.load(file_stream, res_type='kaiser_fast')
+        mfccs = np.mean(librosa.feature.mfcc(y=X, sr=sample_rate, n_mfcc=num_mfcc).T, axis=0)
+        mel_spectrogram = np.mean(librosa.feature.melspectrogram(y=X, sr=sample_rate, n_mels=num_mels).T, axis=0)
+        chroma_features = np.mean(librosa.feature.chroma_stft(y=X, sr=sample_rate, n_chroma=num_chroma).T, axis=0)
+        zcr = np.mean(librosa.feature.zero_crossing_rate(y=X).T, axis=0)
+        spectral_centroid = np.mean(librosa.feature.spectral_centroid(y=X, sr=sample_rate).T, axis=0)
+        flatness = np.mean(librosa.feature.spectral_flatness(y=X).T, axis=0)
+        features = np.concatenate((mfccs, mel_spectrogram, chroma_features, zcr, spectral_centroid, flatness))
+
+        #計算距離與最接近的結果
+        distances = np.linalg.norm(dataset.iloc[:, :-1] - features, axis=1)
+        closest_match_idx = np.argmin(distances)
+        closest_match_label = dataset.iloc[closest_match_idx, -1]
+        total_distance = np.sum(distances)
+        closest_match_prob = 1 - (distances[closest_match_idx] / total_distance)
+        closest_match_prob_percentage = "{:.3f}".format(closest_match_prob * 100)
+
+        #設定結果文字
+        if closest_match_label == 'deepfake':
+            file_label = f"檔案名稱: {file_name}"
+            result_label = f"結果:Deepfake, 準確率: {closest_match_prob_percentage}%"
+        else:
+            file_label = f"檔案名稱: {file_name}"
+            result_label = f"結果:Real, 準確率: {closest_match_prob_percentage}%"
+        
+        #儲存結果到CSV
+        result_data = {
+            '檔案名稱': [file_name],
+            '結果': [closest_match_label],
+            '準確率': [closest_match_prob_percentage]
+        }
+        result_df = pd.DataFrame(result_data)
+
+        output_file = 'results.csv'
+        if not os.path.exists(output_file):
+            result_df.to_csv(output_file, index=False, encoding='utf-8-sig')
+        else:
+            result_df.to_csv(output_file, mode='a', header=False, index=False, encoding='utf-8-sig')
+
+        #返回結果到前端
+        return render_template('model.html',file_label=file_label, result_label=result_label)
+    else:
+        return render_template('model.html')
+
+def open_browser():
+    webbrowser.open_new("http://127.0.0.1:5000")
+
+if __name__ == "__main__":
+    Timer(1, open_browser).start()  # 延遲 1 秒後打開瀏覽器
+    app.run(debug=False)
+
